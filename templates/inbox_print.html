@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>{{ row.doc_no }} 打印留档</title>
+<style>
+  body { font-family: "Songti SC", SimSun, serif; color:#000; margin: 40px auto; max-width: 720px; line-height: 1.9; }
+  h1 { text-align:center; font-size: 22px; letter-spacing: 2px; }
+  .no { text-align:center; color:#444; margin-bottom: 24px; }
+  .meta { display:flex; justify-content:space-between; font-size: 13px; border-bottom: 1px solid #000; padding-bottom: 6px; margin-bottom: 20px; }
+  pre { font-family: inherit; white-space: pre-wrap; margin: 0; }
+  .sign { margin-top: 40px; text-align: right; }
+  .fp { margin-top: 30px; font-size: 11px; color:#555; word-break: break-all; border-top: 1px dashed #999; padding-top: 8px; }
+</style>
+</head>
+<body onload="window.print()">
+  <h1>{{ row.title }}</h1>
+  <div class="no">{{ row.doc_no }}</div>
+  <div class="meta">
+    <span>发文单位：{{ row.org_name }}</span>
+    <span>密级：{{ row.secret_level }}　紧急程度：{{ row.urgency }}</span>
+  </div>
+  <pre>{{ content if content else '（正文未能解密：' + (err or '') + '）' }}</pre>
+  {% if row.opinion %}
+  <div class="sign">
+    <div>办理意见：{{ row.opinion }}</div>
+    <div>{{ row.handled_at }}</div>
+  </div>
+  {% endif %}
+  <div class="fp">
+    正文摘要(SM3)：{{ row.digest_hex }}<br>
+    {% if row.handle_sig_hex %}办理签名：{{ row.handle_sig_hex }}{% endif %}
+  </div>
+</body>
+</html>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}收文管理{% endblock %}
+{% block content %}
+<h1>收文管理</h1>
+
+<div class="tabs">
+  <a class="{% if not status %}on{% endif %}" href="{{ url_for('inbox.list_inbox') }}">全部 {{ counts.total }}</a>
+  <a class="{% if status=='pending' %}on{% endif %}" href="{{ url_for('inbox.list_inbox', status='pending') }}">待签收 {{ counts.pending }}</a>
+  <a class="{% if status=='signed' %}on{% endif %}" href="{{ url_for('inbox.list_inbox', status='signed') }}">已签收 {{ counts.signed }}</a>
+  <a class="{% if status=='handled' %}on{% endif %}" href="{{ url_for('inbox.list_inbox', status='handled') }}">已办理 {{ counts.handled }}</a>
+  <form method="get" class="inline right">
+    <input name="q" value="{{ keyword }}" placeholder="文号或标题" size="18">
+    <button class="btn" type="submit">查询</button>
+  </form>
+</div>
+
+{% if not unlocked %}
+<div class="banner warn">密码服务未解锁：可以查看收文列表，但无法解除数字信封查看正文。请安全保密管理员先解锁。</div>
+{% endif %}
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>文号</th><th>标题</th><th>来文单位</th><th>密级</th><th>紧急</th>
+          <th>状态</th><th>发送时间</th></tr>
+    </thead>
+    <tbody>
+    {% for i in items %}
+      <tr>
+        <td class="mono small">{{ i.doc_no }}</td>
+        <td><a href="{{ url_for('inbox.view', iid=i.id) }}">{{ i.title }}</a></td>
+        <td>{{ i.org_name }}</td>
+        <td>{{ i.secret_level }}</td>
+        <td>{{ i.urgency }}</td>
+        <td>
+          {% if i.status == 'pending' %}<span class="tag red">{{ status_text.get(i.status) }}</span>
+          {% elif i.status == 'signed' %}<span class="tag">{{ status_text.get(i.status) }}</span>
+          {% else %}<span class="tag green">{{ status_text.get(i.status) }}</span>{% endif %}
+        </td>
+        <td class="small">{{ i.sent_at|dt }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">暂无收文</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

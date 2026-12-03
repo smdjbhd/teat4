@@ -129,7 +129,13 @@ CREATE TABLE IF NOT EXISTS t_inbox (
     env_pub_hex    TEXT,                    -- 发送时接收方公钥快照，供验证信封来源
     signed_at   TEXT,
     handled_at  TEXT,
-    opinion     TEXT,
+    opinion     TEXT,                       -- 办理意见
+    sign_dgst_hex  TEXT,                    -- 签收签名摘要
+    sign_sig_hex   TEXT,                    -- 签收签名（SM2）
+    sign_pub_hex   TEXT,
+    handle_dgst_hex TEXT,                   -- 办理签名摘要
+    handle_sig_hex  TEXT,
+    handle_pub_hex  TEXT,
     UNIQUE (doc_id, receiver_id)
 );
 

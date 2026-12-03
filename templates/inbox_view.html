@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ row.title }} - 收文{% endblock %}
+{% block content %}
+<h1>{{ row.title }}</h1>
+
+<div class="card">
+  <table class="kv">
+    <tr><th>文号</th><td class="mono">{{ row.doc_no }}</td>
+        <th>状态</th><td>
+          {% if row.status == 'pending' %}<span class="tag red">{{ status_text.get(row.status) }}</span>
+          {% elif row.status == 'signed' %}<span class="tag">{{ status_text.get(row.status) }}</span>
+          {% else %}<span class="tag green">{{ status_text.get(row.status) }}</span>{% endif %}
+        </td></tr>
+    <tr><th>来文单位</th><td>{{ row.org_name }}</td>
+        <th>拟稿人</th><td>{{ row.drafter }}</td></tr>
+    <tr><th>密级</th><td>{{ row.secret_level }}</td>
+        <th>紧急程度</th><td>{{ row.urgency }}</td></tr>
+    <tr><th>发送时间</th><td>{{ row.sent_at|dt }}</td>
+        <th>签收时间</th><td>{{ row.signed_at|dt if row.signed_at else '—' }}</td></tr>
+    <tr><th>正文摘要(SM3)</th><td colspan="3" class="mono small">{{ row.digest_hex }}</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>正文</h2>
+  <p class="muted small">
+    数字信封：正文使用内容密钥（SM4-CBC）加密，内容密钥在发送时用你的 SM2 公钥加密存放；
+    打开本页时用你的 SM2 私钥解除信封。
+    {% if dek_fp %}<br>本次解除信封的内容密钥指纹（SM3 前 16 位）：<span class="mono">{{ dek_fp }}</span>{% endif %}
+  </p>
+  {% if err %}
+    <p class="flash error">{{ err }}</p>
+  {% else %}
+    <pre class="doc-body">{{ content }}</pre>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>签收与办理</h2>
+  {% if row.status == 'pending' %}
+    {% if has_perm('inbox:sign') %}
+    <form method="post" action="{{ url_for('inbox.sign', iid=row.id) }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="btn primary" type="submit">签收</button>
+    </form>
+    <p class="muted small">签收将对「文号|正文摘要|签收」做 SM2 签名，签收行为不可抵赖。</p>
+    {% else %}
+    <p class="muted">你没有签收权限。</p>
+    {% endif %}
+  {% elif row.status == 'signed' %}
+    {% if has_perm('inbox:handle') %}
+    <form method="post" action="{{ url_for('inbox.handle', iid=row.id) }}" class="audit-form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>办理意见
+        <textarea name="opinion" rows="3" maxlength="500" placeholder="拟同意，请相关科室办理……"></textarea>
+      </label>
+      <div class="actions">
+        <button class="btn primary" type="submit">办理并签名</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="muted">你没有办理权限。</p>
+    {% endif %}
+  {% else %}
+    <p class="muted">该公文已于 {{ row.handled_at|dt }} 办理完毕。</p>
+    <p><strong>办理意见：</strong>{{ row.opinion }}</p>
+  {% endif %}
+</div>
+
+{% if row.sign_sig_hex %}
+<div class="card">
+  <h2>签收签名</h2>
+  <p>验签结果：
+    {% if sign_ok %}<span class="tag green">{{ sign_msg }}</span>
+    {% else %}<span class="tag red">{{ sign_msg }}</span>{% endif %}
+  </p>
+  <p class="mono small">签名摘要：{{ row.sign_dgst_hex }}</p>
+  <p class="mono small">签名值：{{ row.sign_sig_hex }}</p>
+</div>
+{% endif %}
+
+{% if row.handle_sig_hex %}
+<div class="card">
+  <h2>办理签名</h2>
+  <p>验签结果：
+    {% if handle_ok %}<span class="tag green">{{ handle_msg }}</span>
+    {% else %}<span class="tag red">{{ handle_msg }}</span>{% endif %}
+  </p>
+  <p class="mono small">签名摘要：{{ row.handle_dgst_hex }}</p>
+  <p class="mono small">签名值：{{ row.handle_sig_hex }}</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>流转记录</h2>
+  <table>
+    <thead><tr><th style="width:160px">时间</th><th style="width:120px">操作人</th><th style="width:100px">动作</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for f in flows %}
+      <tr><td class="small">{{ f.created_at|dt }}</td><td>{{ f.actor_name }}</td>
+          <td>{{ f.action }}</td><td class="muted small">{{ f.detail or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="actions">
+  <a class="btn" href="{{ url_for('inbox.list_inbox') }}">返回收文列表</a>
+  <a class="btn" href="{{ url_for('inbox.print_view', iid=row.id) }}" target="_blank">打印留档</a>
+</div>
+{% endblock %}

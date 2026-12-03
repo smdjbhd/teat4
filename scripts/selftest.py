@@ -287,16 +287,46 @@ def main():
         check("非审核员无法审核（无审核表单）", "通过并签名" not in zhaomin.last_html)
 
     section("M4 加密发送与数字信封")
+    receivers = []
     if doc_id:
         operator.get("/doc/%d" % doc_id)
-        recv = re.findall(r'<option value="(\d+)">', operator.last_html)
-        check("发送页列出跨单位接收人", len(recv) > 0, "无候选接收人")
-        if recv:
+        opts = re.findall(r'<option value="(\d+)">([^<]+)</option>', operator.last_html)
+        check("发送页列出跨单位接收人", len(opts) > 0, "无候选接收人")
+        if opts:
+            receiver_ids = [oid for oid, _label in opts[:2]]
+            receivers = re.findall(r"（(\w+)）", "".join(label for _i, label in opts[:2]))
             operator.post("/doc/%d/send" % doc_id, {
-                "receiver_ids": recv[:2], "_csrf": operator.csrf(),
+                "receiver_ids": receiver_ids, "_csrf": operator.csrf(),
             })
             check("发送成功并显示数字信封提示", "数字信封" in operator.last_html, operator.last_html[:300])
             check("公文状态变为已发送", "已发送" in operator.last_html)
+
+    # ---------------- M5 ----------------
+    section("M5 收文签收与办理")
+    if receivers:
+        recv = Client()
+        recv.login(receivers[0], "Edoc@2024")
+        recv.get("/inbox/")
+        check("接收人收文列表可见", "关于加强公文交换系统安全管理的通知" in recv.last_html,
+              recv.last_html[:300])
+        check("收文列表显示待签收", "待签收" in recv.last_html)
+        m = re.search(r"/inbox/(\d+)", recv.last_html)
+        iid = int(m.group(1)) if m else 0
+        if iid:
+            recv.get("/inbox/%d" % iid)
+            check("解除数字信封后可见正文", "安全管理工作" in recv.last_html, "正文未解密")
+            check("页面说明数字信封与内容密钥指纹",
+                  "数字信封" in recv.last_html and "指纹" in recv.last_html)
+            recv.post("/inbox/%d/sign" % iid, {"_csrf": recv.csrf()})
+            check("签收成功", "已签收" in recv.last_html, recv.last_html[:300])
+            check("签收签名验签有效", "签收签名有效" in recv.last_html, "验签失败")
+            recv.post("/inbox/%d/handle" % iid,
+                      {"opinion": "已阅，请办公室牵头落实", "_csrf": recv.csrf()})
+            check("办理成功", "已办理" in recv.last_html, recv.last_html[:300])
+            check("办理意见与签名留存",
+                  "已阅，请办公室牵头落实" in recv.last_html and "办理签名有效" in recv.last_html)
+            status, _html = operator.get("/inbox/%d" % iid)
+            check("非收件人不能查看他人收文", status in (403, 404), "status=%s" % status)
 
     print("\n通过 %d 项，失败 %d 项" % (len(PASS), len(FAIL)))
     if FAIL:
