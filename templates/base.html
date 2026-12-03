@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}电子公文交换系统{% endblock %} - 电子公文交换系统</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if current_user %}
+<header class="topbar">
+  <div class="brand">📄 电子公文交换系统</div>
+  <nav class="nav">
+    <a href="{{ url_for('auth.index') }}">工作台</a>
+    {% if has_perm('doc:create') %}<a href="{{ url_for('doc.list_mine') }}">发文管理</a>{% endif %}
+    {% if has_perm('inbox:view') %}<a href="{{ url_for('inbox.list_inbox') }}">收文管理</a>{% endif %}
+    {% if has_perm('audit:view') %}<a href="{{ url_for('audit.logs') }}">审计日志</a>{% endif %}
+    {% if has_perm('sys:org') or has_perm('sys:user') or has_perm('sys:role') %}
+      <a href="{{ url_for('org.list_org') }}">系统管理</a>
+    {% endif %}
+    {% if has_perm('key:manage') %}<a href="{{ url_for('keymgr.list_keys') }}">密钥管理</a>{% endif %}
+    {% if has_perm('dict:manage') %}<a href="{{ url_for('dictmgr.list_dict') }}">数据字典</a>{% endif %}
+  </nav>
+  <div class="userbox">
+    <span class="who">{{ current_user.real_name }}（{{ current_user.username }}）</span>
+    <a class="logout" href="{{ url_for('auth.logout') }}">退出</a>
+  </div>
+</header>
+{% if key_locked and has_perm('key:manage') %}
+<div class="banner warn">
+  ⚠ 密码服务尚未解锁：发文/收文相关操作暂不可用。请前往
+  <a href="{{ url_for('keymgr.unlock') }}">密钥管理 → 解锁密码服务</a>。
+</div>
+{% endif %}
+{% endif %}
+
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash {{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  电子公文交换系统 v{{ version }} · 密码算法采用 SM2 / SM3 / SM4（GmSSL 3.1.1）· 实验四
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

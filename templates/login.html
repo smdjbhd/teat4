@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <form class="card login-card" method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+    <h1>电子公文交换系统</h1>
+    <p class="muted">请使用单位分配的账号登录</p>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    {% if reason %}<div class="flash warn">{{ reason }}</div>{% endif %}
+    <label>用户名
+      <input name="username" autocomplete="username" required autofocus>
+    </label>
+    <label>口令
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn primary block" type="submit">登 录</button>
+    <p class="muted small">口令以 SM3 加盐迭代存储，连续 5 次错误锁定 10 分钟。</p>
+  </form>
+</div>
+{% endblock %}
