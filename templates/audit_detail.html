@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}审计记录详情{% endblock %}
+{% block content %}
+<h1>审计记录 #{{ row.id }}</h1>
+<div class="card">
+  <table class="kv">
+    <tr><th>发生时间</th><td class="mono">{{ row.created_at }}</td></tr>
+    <tr><th>操作员</th><td>{{ row.actor_name or '系统' }}（ID：{{ row.actor_id or '-' }}）</td></tr>
+    <tr><th>来源 IP</th><td class="mono">{{ row.actor_ip or '-' }}</td></tr>
+    <tr><th>操作</th><td>{{ action_text(row.action) }}（<span class="mono">{{ row.action }}</span>）</td></tr>
+    <tr><th>操作对象</th><td class="mono">{{ row.target_type or '-' }}{% if row.target_id %}#{{ row.target_id }}{% endif %}</td></tr>
+    <tr><th>结果</th><td>{% if row.result == 'fail' %}<span class="tag red">失败</span>{% else %}<span class="tag green">成功</span>{% endif %}</td></tr>
+    <tr><th>详情</th><td>{{ row.detail or '（无）' }}</td></tr>
+  </table>
+</div>
+<p><a class="btn ghost" href="{{ url_for('audit.logs') }}">返回审计列表</a></p>
+{% endblock %}

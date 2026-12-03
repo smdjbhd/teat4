@@ -65,3 +65,61 @@ def log(action, target_type=None, target_id=None, result="success", detail=None)
 
 def text(action):
     return ACTION_TEXT.get(action, action)
+
+
+def actions():
+    """可供筛选的动作列表（动作码 + 中文名）。"""
+    return sorted(ACTION_TEXT.items(), key=lambda kv: kv[1])
+
+
+def search(action=None, result=None, keyword=None, start=None, end=None,
+           page=1, page_size=20):
+    """按条件查询审计日志，返回 (rows, total, page, pages)。"""
+    where, args = [], []
+    if action:
+        where.append("action = ?")
+        args.append(action)
+    if result in ("success", "fail"):
+        where.append("result = ?")
+        args.append(result)
+    if keyword:
+        where.append("(actor_name LIKE ? OR detail LIKE ? OR target_type LIKE ?"
+                     " OR target_id LIKE ? OR action LIKE ?)")
+        like = "%" + keyword + "%"
+        args.extend([like] * 5)
+    if start:
+        where.append("created_at >= ?")
+        args.append(start)
+    if end:
+        where.append("created_at <= ?")
+        args.append(end + " 23:59:59")
+    sql = " FROM t_audit_log"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    total = db.query("SELECT COUNT(*) c" + sql, tuple(args), one=True)["c"]
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(max(1, page), pages)
+    rows = db.query(
+        "SELECT *" + sql + " ORDER BY id DESC LIMIT ? OFFSET ?",
+        tuple(args) + (page_size, (page - 1) * page_size),
+    )
+    return rows, total, page, pages
+
+
+def stats():
+    """审计概览：总数、失败数、涉及的操作员数、最近 24 小时记录数。"""
+    row = db.query(
+        "SELECT COUNT(*) total,"
+        " SUM(CASE WHEN result='fail' THEN 1 ELSE 0 END) fails,"
+        " COUNT(DISTINCT actor_name) actors,"
+        " SUM(CASE WHEN created_at >= datetime('now','localtime','-1 day')"
+        "     THEN 1 ELSE 0 END) recent"
+        " FROM t_audit_log",
+        one=True,
+    )
+    return {
+        "total": row["total"] or 0,
+        "fails": row["fails"] or 0,
+        "actors": row["actors"] or 0,
+        "recent": row["recent"] or 0,
+    }

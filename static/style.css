@@ -137,3 +137,18 @@ select[multiple] { min-height: 120px; }
 pre.doc-body { margin: 0; }
 .small { font-size: 12px; }
 .muted { color: var(--muted); }
+.stat .label { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+/* 审计与字典 */
+.filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 0; }
+.filter label { margin: 0; font-size: 12px; color: var(--muted); }
+.filter input, .filter select { width: auto; min-width: 110px; margin-top: 2px; }
+.filter input[type=text] { min-width: 160px; }
+table.tight th, table.tight td { padding: 6px 8px; }
+tr.row-fail td { background: #fdf6f5; }
+.pager { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 14px; font-size: 13px; }
+.pager a, .pager span { padding: 3px 9px; border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+.pager span.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.stack label { margin-bottom: 10px; }
+button.link { border: none; background: none; color: var(--primary); cursor: pointer; font-size: 13px; padding: 0; font-family: inherit; }
+button.link:hover { text-decoration: underline; }

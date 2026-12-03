@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}数据字典{% endblock %}
+{% block content %}
+<h1>数据字典</h1>
+
+<div class="tabs">
+  {% for t, name in dict_types %}
+  <a href="{{ url_for('dictmgr.list_dict', type=t) }}" class="{% if dict_type == t %}on{% endif %}">
+    {{ name }} <span class="muted small">({{ counts.get(t, 0) }})</span>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>现有字典项 · {{ type_name }}</h2>
+    <table>
+      <thead><tr><th style="width:120px">字典键</th><th>字典值</th><th style="width:60px">排序</th>
+          <th style="width:70px">状态</th><th style="width:70px">操作</th></tr></thead>
+      <tbody>
+      {% for it in items %}
+        <tr>
+          <td class="mono">{{ it.dict_key }}</td>
+          <td>{{ it.dict_value }}</td>
+          <td>{{ it.sort }}</td>
+          <td>{% if it.status %}<span class="tag green">启用</span>{% else %}<span class="tag">停用</span>{% endif %}</td>
+          <td>
+            <form method="post" action="{{ url_for('dictmgr.toggle', item_id=it.id) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="link">{{ '停用' if it.status else '启用' }}</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">该分类下暂无字典项</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>新增 / 修改字典项</h2>
+    <form method="post" action="{{ url_for('dictmgr.save') }}" class="stack">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="dict_type" value="{{ dict_type }}">
+      <label>字典键 <input type="text" name="dict_key" required placeholder="如：秘密"></label>
+      <label>字典值 <input type="text" name="dict_value" required placeholder="如：秘密"></label>
+      <label>排序号 <input type="number" name="sort" value="0"></label>
+      <button type="submit" class="btn">保存</button>
+      <p class="muted small">同一分类下字典键唯一；已存在的键请修改已有条目（在表格中点击对应行）。</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

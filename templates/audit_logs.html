@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}审计日志{% endblock %}
+{% block content %}
+<h1>安全审计</h1>
+
+<div class="grid">
+  <div class="card stat"><div class="num">{{ stats.total }}</div><div class="label">审计记录总数</div></div>
+  <div class="card stat"><div class="num">{{ stats.recent }}</div><div class="label">最近 24 小时</div></div>
+  <div class="card stat"><div class="num">{{ stats.fails }}</div><div class="label">失败/拒绝记录</div></div>
+  <div class="card stat"><div class="num">{{ stats.actors }}</div><div class="label">涉及操作员</div></div>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('audit.logs') }}" class="filter">
+    <label>操作
+      <select name="action">
+        <option value="">全部</option>
+        {% for code, name in actions %}
+        <option value="{{ code }}" {% if action == code %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>结果
+      <select name="result">
+        <option value="">全部</option>
+        <option value="success" {% if result == 'success' %}selected{% endif %}>成功</option>
+        <option value="fail" {% if result == 'fail' %}selected{% endif %}>失败</option>
+      </select>
+    </label>
+    <label>起始日期 <input type="date" name="start" value="{{ start }}"></label>
+    <label>结束日期 <input type="date" name="end" value="{{ end }}"></label>
+    <label>关键字 <input type="text" name="keyword" value="{{ keyword }}" placeholder="操作员/对象/详情"></label>
+    <button type="submit" class="btn">查询</button>
+    <a class="btn ghost" href="{{ url_for('audit.logs') }}">重置</a>
+    <span class="muted small">共 {{ total }} 条，第 {{ page }}/{{ pages }} 页</span>
+  </form>
+</div>
+
+<div class="card">
+  <table class="tight">
+    <thead>
+      <tr><th style="width:150px">时间</th><th style="width:110px">操作员</th><th style="width:120px">来源 IP</th>
+          <th style="width:130px">操作</th><th style="width:110px">对象</th><th style="width:70px">结果</th>
+          <th>详情</th><th style="width:60px"></th></tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="{% if r.result == 'fail' %}row-fail{% endif %}">
+        <td class="mono small">{{ r.created_at }}</td>
+        <td>{{ r.actor_name or '系统' }}</td>
+        <td class="mono small">{{ r.actor_ip or '-' }}</td>
+        <td>{{ action_text(r.action) }}</td>
+        <td class="muted small">{{ r.target_type or '-' }}{% if r.target_id %}#{{ r.target_id }}{% endif %}</td>
+        <td>{% if r.result == 'fail' %}<span class="tag red">失败</span>{% else %}<span class="tag green">成功</span>{% endif %}</td>
+        <td class="small">{{ r.detail or '' }}</td>
+        <td><a href="{{ url_for('audit.detail', log_id=r.id) }}">详情</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">没有符合条件的审计记录</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a href="{{ url_for('audit.logs', action=action, result=result, keyword=keyword, start=start, end=end, page=page-1) }}">上一页</a>{% endif %}
+    {% for p in range(1, pages + 1) %}
+      {% if p == page %}<span class="on">{{ p }}</span>
+      {% elif p <= 3 or p > pages - 2 or (p - page)|abs <= 2 %}
+        <a href="{{ url_for('audit.logs', action=action, result=result, keyword=keyword, start=start, end=end, page=p) }}">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if page < pages %}<a href="{{ url_for('audit.logs', action=action, result=result, keyword=keyword, start=start, end=end, page=page+1) }}">下一页</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>审计机制说明</h2>
+  <ul class="muted small" style="margin:0;padding-left:18px;line-height:2">
+    <li>审计记录由 <span class="mono">service/audit_service.py</span> 统一写入，覆盖登录、权限变更、密钥全生命周期、
+        公文起草/审核/发送、收文签收/办理等关键操作。</li>
+    <li>日志表 <span class="mono">t_audit_log</span> 上建有 <span class="mono">BEFORE UPDATE / BEFORE DELETE</span>
+        触发器，任何修改或删除都会 <span class="mono">RAISE(ABORT)</span>，保证只能追加。</li>
+    <li>只有安全审计员（<span class="mono">audit:view</span>）可以查询；每次查询本身也会被记录为「查询审计日志」。</li>
+  </ul>
+</div>
+{% endblock %}

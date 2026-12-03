@@ -328,6 +328,48 @@ def main():
             status, _html = operator.get("/inbox/%d" % iid)
             check("非收件人不能查看他人收文", status in (403, 404), "status=%s" % status)
 
+    # ---------------- M6 ----------------
+    section("M6 审计日志")
+    auditor = Client()
+    auditor.login("chenjing", "Edoc@2024")
+    auditor.get("/audit/")
+    check("审计员可打开审计日志", "审计记录总数" in auditor.last_html, auditor.last_html[:300])
+    check("审计列表包含登录记录", "登录" in auditor.last_html)
+    check("审计列表包含公文与密钥类操作",
+          "起草公文" in auditor.last_html or "解锁密钥服务" in auditor.last_html)
+    auditor.get("/audit/?action=login")
+    check("可按动作筛选审计日志", "没有符合条件的审计记录" not in auditor.last_html)
+    auditor.get("/audit/?keyword=doc")
+    check("可按关键字检索审计日志", "没有符合条件的审计记录" not in auditor.last_html)
+    m = re.search(r"/audit/(\d+)", auditor.last_html)
+    if m:
+        auditor.get("/audit/%s" % m.group(1))
+        check("审计记录详情页可打开", "发生时间" in auditor.last_html, auditor.last_html[:200])
+    admin2 = Client()
+    admin2.login("wangqiang", "Edoc@2024")
+    status, _html = admin2.get("/audit/")
+    check("系统管理员不能查看审计日志", status == 403, "status=%s" % status)
+    status, _html = auditor.get("/dict/")
+    check("审计员不能维护数据字典", status == 403, "status=%s" % status)
+
+    section("M6 数据字典")
+    admin2.get("/dict/")
+    check("管理员可打开数据字典", "密级" in admin2.last_html and "内部" in admin2.last_html,
+          admin2.last_html[:300])
+    admin2.post("/dict/save", {
+        "dict_type": "doc_type", "dict_key": "纪要", "dict_value": "会议纪要", "sort": "5",
+        "_csrf": admin2.csrf(),
+    })
+    admin2.get("/dict/?type=doc_type")
+    check("可新增字典项", "会议纪要" in admin2.last_html, admin2.last_html[:300])
+    status, html = admin2.post("/dict/save", {
+        "dict_type": "doc_type", "dict_key": "纪要", "dict_value": "重复", "sort": "6",
+        "_csrf": admin2.csrf(),
+    })
+    check("同一分类字典键唯一", status == 400 and "已存在" in html, "status=%s" % status)
+    auditor.get("/audit/?keyword=" + urllib.parse.quote("纪要"))
+    check("字典维护行为被审计", "没有符合条件的审计记录" not in auditor.last_html)
+
     print("\n通过 %d 项，失败 %d 项" % (len(PASS), len(FAIL)))
     if FAIL:
         print("失败项：" + "；".join(FAIL))
