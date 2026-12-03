@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}密钥管理{% endblock %}
+{% block content %}
+<h1>密钥管理</h1>
+
+<div class="card">
+  <h2>密码服务状态</h2>
+  {% if unlocked %}
+    <p><span class="tag green">已解锁</span> 主密钥仅驻留内存，服务重启或点击「锁定」后即被清除。</p>
+    <form method="post" action="{{ url_for('keymgr.lock') }}" style="display:inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="btn" type="submit">锁定密码服务</button>
+    </form>
+  {% else %}
+    <p><span class="tag red">未解锁</span> 发文、审核、签收等功能暂不可用。</p>
+    <a class="btn primary" href="{{ url_for('keymgr.unlock') }}">输入主密钥口令解锁</a>
+  {% endif %}
+  <p class="muted small">
+    主密钥（MK）以「口令经 SM3 迭代 {{ 20000 }} 次派生密钥 + SM4-CBC」的形式保存在
+    <span class="mono">data/master.key.enc</span>，口令本身不落盘。
+  </p>
+</div>
+
+<div class="card">
+  <h2>密钥生命周期操作</h2>
+  <form method="post" action="{{ url_for('keymgr.rotate') }}" style="display:inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn" type="submit" {% if not unlocked %}disabled{% endif %}>轮换公文内容密钥</button>
+  </form>
+  <form method="post" action="{{ url_for('keymgr.ensure_users') }}" style="display:inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn" type="submit" {% if not unlocked %}disabled{% endif %}>补齐用户签名密钥</button>
+  </form>
+  <a class="btn" href="{{ url_for('keymgr.passphrase') }}">更换主密钥口令</a>
+  <span class="muted small">轮换后新公文使用新版本密钥，历史公文仍用原版本解密。</span>
+</div>
+
+<div class="card">
+  <h2>密钥清单（{{ keys|length }}）</h2>
+  <table>
+    <thead>
+      <tr><th>#</th><th>别名</th><th>类型</th><th>用途</th><th>版本</th><th>状态</th>
+          <th>归属</th><th>公钥</th><th>创建时间</th><th style="width:140px">操作</th></tr>
+    </thead>
+    <tbody>
+    {% for k in keys %}
+      <tr>
+        <td>{{ k.id }}</td>
+        <td class="mono small">{{ k.alias }}</td>
+        <td>{{ k.key_type|upper }}</td>
+        <td>{{ usage_text.get(k.usage, k.usage) }}</td>
+        <td>v{{ k.version }}</td>
+        <td>
+          {% if k.state == 'active' %}<span class="tag green">{{ state_text[k.state] }}</span>
+          {% elif k.state == 'retired' %}<span class="tag">{{ state_text[k.state] }}</span>
+          {% else %}<span class="tag red">{{ state_text[k.state] }}</span>{% endif %}
+        </td>
+        <td>{% if k.user_name %}{{ k.user_name }}{% elif k.org_name %}{{ k.org_name }}{% else %}系统{% endif %}</td>
+        <td class="mono small">
+          {% if k.public_hex %}{{ k.public_hex[:16] }}…{{ k.public_hex[-8:] }}{% else %}—{% endif %}
+        </td>
+        <td class="small">{{ k.created_at|dt }}</td>
+        <td>
+          {% if k.state == 'active' and k.usage not in ('kek','master') %}
+          <form method="post" action="{{ url_for('keymgr.retire', kid=k.id) }}" class="inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn small" type="submit" {% if not unlocked %}disabled{% endif %}>停用</button>
+          </form>
+          {% elif k.state == 'retired' %}
+          <form method="post" action="{{ url_for('keymgr.destroy', kid=k.id) }}" class="inline"
+                onsubmit="return confirm('销毁后该密钥密文被清除，相关公文将永久无法解密，确定？')">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn small danger" type="submit" {% if not unlocked %}disabled{% endif %}>销毁</button>
+          </form>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="muted">暂无密钥，请先补齐用户签名密钥</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">
+    私钥列不显示也不提供导出：系统内任何页面都不回显明文私钥与对称密钥，
+    所有密文仅在 <span class="mono">t_key.cipher_hex</span> 中由 KEK 加密保存。
+  </p>
+</div>
+{% endblock %}

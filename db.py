@@ -2,9 +2,11 @@
 import os
 import sqlite3
 
-from flask import g
+from flask import g, has_app_context
 
 import config
+
+_standalone = None      # 命令行脚本（seed/selftest 等）在应用上下文之外的连接
 
 
 def connect():
@@ -15,9 +17,21 @@ def connect():
 
 
 def get_db():
-    if "db" not in g:
-        g.db = connect()
-    return g.db
+    global _standalone
+    if has_app_context():
+        if "db" not in g:
+            g.db = connect()
+        return g.db
+    if _standalone is None:
+        _standalone = connect()
+    return _standalone
+
+
+def close_standalone():
+    global _standalone
+    if _standalone is not None:
+        _standalone.close()
+        _standalone = None
 
 
 def close_db(exc=None):

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}更换主密钥口令{% endblock %}
+{% block content %}
+<h1>更换主密钥口令</h1>
+<div class="card" style="max-width:560px">
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>原口令
+      <input name="old" type="password" required>
+    </label>
+    <label>新口令
+      <input name="new" type="password" required minlength="8" placeholder="至少 8 位">
+    </label>
+    <p class="muted small">
+      更换口令时，系统用原口令解出主密钥，再用新口令经 SM3 迭代派生出的密钥重新包裹主密钥，
+      主密钥本身不变，因此已加密的 KEK、私钥与公文无需重新加密。
+    </p>
+    <div class="actions">
+      <button class="btn primary" type="submit">确认更换</button>
+      <a class="btn" href="{{ url_for('keymgr.list_keys') }}">返回</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

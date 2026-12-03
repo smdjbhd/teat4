@@ -199,6 +199,48 @@ def main():
                       "三员分立" in secadmin.last_html or "专属" in secadmin.last_html,
                       secadmin.last_html[:300])
 
+    # ---------------- M3 ----------------
+    section("M3 密码服务解锁与密钥清单")
+    secadmin.get("/key/")
+    check("密钥管理页展示密钥清单", "密钥清单" in secadmin.last_html, secadmin.last_html[:200])
+    check("密钥清单包含 KEK 与内容密钥",
+          "密钥加密密钥" in secadmin.last_html and "公文内容密钥" in secadmin.last_html,
+          "缺失 KEK/DEK 行")
+    check("密钥清单包含用户 SM2 签名密钥", "SM2 签名密钥" in secadmin.last_html)
+    check("页面不回显私钥或对称密钥密文",
+          not re.search(r"[0-9a-f]{64,}", secadmin.last_html),
+          "页面出现长十六进制串")
+
+    section("M3 锁定 / 未解锁保护 / 解锁")
+    secadmin.post("/key/lock", {"_csrf": secadmin.csrf()})
+    secadmin.get("/key/")
+    check("锁定后状态显示未解锁", "未解锁" in secadmin.last_html, secadmin.last_html[:200])
+    secadmin.post("/key/rotate", {"_csrf": secadmin.csrf()})
+    check("未解锁时轮换密钥被拒绝", "未解锁" in secadmin.last_html, secadmin.last_html[:300])
+
+    secadmin.post("/key/unlock", {"passphrase": "wrong-pass", "_csrf": secadmin.csrf()})
+    check("错误主密钥口令被拒绝", "口令错误" in secadmin.last_html, secadmin.last_html[:300])
+    secadmin.post("/key/unlock", {"passphrase": "Edoc@Mk2024", "_csrf": secadmin.csrf()})
+    check("正确主密钥口令解锁成功", "已解锁" in secadmin.last_html, secadmin.last_html[:300])
+
+    section("M3 密钥轮换与销毁")
+    secadmin.post("/key/rotate", {"_csrf": secadmin.csrf()})
+    check("轮换内容密钥成功", "已轮换" in secadmin.last_html, secadmin.last_html[:300])
+    m = re.search(r'/key/(\d+)/destroy', secadmin.last_html)
+    check("停用的旧内容密钥可销毁", bool(m), "未找到销毁按钮")
+    if m:
+        secadmin.post("/key/%s/destroy" % m.group(1), {"_csrf": secadmin.csrf()})
+        check("销毁旧内容密钥成功", "已销毁" in secadmin.last_html, secadmin.last_html[:300])
+
+    section("M3 主密钥口令变更")
+    secadmin.post("/key/passphrase", {"old": "bad-old", "new": "NewMk@2024", "_csrf": secadmin.csrf()})
+    check("原口令错误时不能更换", "口令错误" in secadmin.last_html or "错误" in secadmin.last_html,
+          secadmin.last_html[:300])
+    secadmin.post("/key/passphrase", {"old": "Edoc@Mk2024", "new": "NewMk@2024", "_csrf": secadmin.csrf()})
+    check("更换主密钥口令成功", "已更换" in secadmin.last_html, secadmin.last_html[:300])
+    secadmin.post("/key/passphrase", {"old": "NewMk@2024", "new": "Edoc@Mk2024", "_csrf": secadmin.csrf()})
+    check("口令可再改回（主密钥不变）", "已更换" in secadmin.last_html, secadmin.last_html[:300])
+
     print("\n通过 %d 项，失败 %d 项" % (len(PASS), len(FAIL)))
     if FAIL:
         print("失败项：" + "；".join(FAIL))

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}解锁密码服务{% endblock %}
+{% block content %}
+<h1>解锁密码服务</h1>
+<div class="card" style="max-width:520px">
+  {% if not mk_init %}
+    <p class="muted">系统尚未初始化主密钥，请先执行 <span class="mono">python3 scripts/seed.py</span>。</p>
+  {% else %}
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>主密钥口令
+      <input name="passphrase" type="password" required autofocus>
+    </label>
+    <p class="muted small">
+      口令用于解密 <span class="mono">data/master.key.enc</span> 中得到主密钥（MK）。
+      解锁后 MK 仅保存在进程内存，服务重启或点击「锁定」即清除。
+    </p>
+    <div class="actions">
+      <button class="btn primary" type="submit">解锁</button>
+      <a class="btn" href="{{ url_for('keymgr.list_keys') }}">返回</a>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

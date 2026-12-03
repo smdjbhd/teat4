@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS t_inbox (
     receiver_id INTEGER NOT NULL REFERENCES t_user(id),
     org_id      INTEGER NOT NULL REFERENCES t_org(id),
     status      TEXT    NOT NULL DEFAULT 'pending',  -- pending / signed / handled
+    env_cipher_hex TEXT,                    -- 数字信封：用接收方 SM2 公钥加密的内容密钥
+    env_pub_hex    TEXT,                    -- 发送时接收方公钥快照，供验证信封来源
     signed_at   TEXT,
     handled_at  TEXT,
     opinion     TEXT,

@@ -13,6 +13,10 @@ SHIM_PATH = os.path.join(SHIM_DIR, "gmssl_shim.so")
 PWD_SALT_BYTES = 16
 PWD_ITERATIONS = 10000          # SM3 迭代次数，报告里说明为何不用单次散列
 
+# 主密钥（MK）保护：口令 + SM3 迭代 KDF 派生 SM4 密钥，包裹 MK 后存 master.key.enc
+MK_KDF_ITERATIONS = 20000
+MK_PASSPHRASE = os.environ.get("EDOC_MK_PASSPHRASE", "Edoc@Mk2024")
+
 # 会话
 SESSION_TIMEOUT_SECONDS = 30 * 60   # 30 分钟空闲超时
 SESSION_COOKIE_NAME = "edoc_session"

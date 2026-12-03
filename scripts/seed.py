@@ -152,6 +152,33 @@ def seed_dicts(conn):
         )
 
 
+def seed_keys():
+    """初始化密码材料：主密钥、KEK、内容密钥、用户签名密钥对。
+
+    主密钥口令取自 config.MK_PASSPHRASE（可用环境变量 EDOC_MK_PASSPHRASE 覆盖），
+    只在「首次初始化」时使用，之后服务重启必须由安全保密管理员在页面上解锁。
+    """
+    from service import key_service
+
+    try:
+        has_kek = db.query("SELECT id FROM t_key WHERE usage='kek' AND state='active'", one=True)
+        if not has_kek:
+            if not key_service.master_exists():
+                key_service.init_master(config.MK_PASSPHRASE)
+                print("已初始化主密钥，包裹口令见 config.MK_PASSPHRASE")
+            if not key_service.is_unlocked():
+                key_service.unlock(config.MK_PASSPHRASE)
+            key_service.ensure_kek()
+            key_service.ensure_content_key()
+            n = key_service.ensure_user_keys()
+            print("密码材料就绪：KEK 1 个、内容密钥 1 个、用户 SM2 密钥对 %d 个" % n)
+        elif key_service.is_unlocked():
+            key_service.ensure_content_key()
+            key_service.ensure_user_keys()
+    except key_service.KeyServiceError as e:
+        print("密码材料初始化跳过：%s（请在「密钥管理」页面解锁后点击「补齐用户签名密钥」）" % e)
+
+
 def ensure_seed(path=None, verbose=True):
     """幂等初始化。app.py 启动时调用。"""
     path = path or config.DB_PATH
@@ -166,6 +193,7 @@ def ensure_seed(path=None, verbose=True):
         conn.commit()
     finally:
         conn.close()
+    seed_keys()
     if verbose:
         print("演示数据就绪：初始口令 %s（演示环境，报告中将说明应强制首次修改）" % INIT_PASSWORD)
 
