@@ -15,15 +15,18 @@
     {% if has_perm('doc:create') %}<a href="{{ url_for('doc.list_mine') }}">发文管理</a>{% endif %}
     {% if has_perm('inbox:view') %}<a href="{{ url_for('inbox.list_inbox') }}">收文管理</a>{% endif %}
     {% if has_perm('audit:view') %}<a href="{{ url_for('audit.logs') }}">审计日志</a>{% endif %}
-    {% if has_perm('sys:org') or has_perm('sys:user') or has_perm('sys:role') %}
-      <a href="{{ url_for('org.list_org') }}">系统管理</a>
-    {% endif %}
+    {% if has_perm('sys:org') %}<a href="{{ url_for('org.list_org') }}">组织单位</a>{% endif %}
+    {% if has_perm('sys:user') %}<a href="{{ url_for('user.list_user') }}">用户管理</a>{% endif %}
+    {% if has_perm('sys:role') %}<a href="{{ url_for('role.list_role') }}">权限设置</a>{% endif %}
     {% if has_perm('key:manage') %}<a href="{{ url_for('keymgr.list_keys') }}">密钥管理</a>{% endif %}
     {% if has_perm('dict:manage') %}<a href="{{ url_for('dictmgr.list_dict') }}">数据字典</a>{% endif %}
   </nav>
   <div class="userbox">
     <span class="who">{{ current_user.real_name }}（{{ current_user.username }}）</span>
-    <a class="logout" href="{{ url_for('auth.logout') }}">退出</a>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button type="submit" class="logout">退出</button>
+    </form>
   </div>
 </header>
 {% if key_locked and has_perm('key:manage') %}

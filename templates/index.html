@@ -3,7 +3,7 @@
 {% block content %}
 <h1>工作台</h1>
 <p class="muted">
-  {{ current_user.real_name }} · 单位：{{ current_user.org_id }} ·
+  {{ current_user.real_name }} · 单位：{{ org_name }} ·
   角色：{% for r in roles %}{{ r.name }}{% if not loop.last %}、{% endif %}{% endfor %}
 </p>
 

@@ -27,7 +27,7 @@ def login():
     return render_template("login.html", reason=reason)
 
 
-@bp.route("/logout")
+@bp.route("/logout", methods=["POST"])
 def logout():
     auth_service.logout()
     return redirect(url_for("auth.login"))
@@ -63,7 +63,9 @@ def index():
     recent_docs = db.query(
         "SELECT * FROM t_doc WHERE drafter_id=? ORDER BY id DESC LIMIT 5", (user["id"],)
     )
+    org = db.query("SELECT name FROM t_org WHERE id=?", (user["org_id"],), one=True)
     return render_template(
         "index.html", stats=stats, roles=roles,
         recent_inbox=recent_inbox, recent_docs=recent_docs,
+        org_name=(org["name"] if org else "（未分配）"),
     )

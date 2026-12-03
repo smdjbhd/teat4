@@ -18,7 +18,11 @@ PASS, FAIL = [], []
 
 def check(name, cond, detail=""):
     (PASS if cond else FAIL).append(name)
-    print(("  [PASS] " if cond else "  [FAIL] ") + name + (("  -> " + detail) if detail and not cond else ""))
+    print(("  [PASS] " if cond else "  [FAIL] ") + name + (("  -> %s" % detail) if detail and not cond else ""))
+
+
+def section(title):
+    print("\n== %s ==" % title)
 
 
 class Client:
@@ -30,7 +34,6 @@ class Client:
         self.last_html = ""
 
     def _open(self, req):
-        """返回 (状态码, 文本)；4xx/5xx 也读取响应体，便于断言。"""
         try:
             with self.opener.open(req) as resp:
                 self.last_html = resp.read().decode("utf-8", "replace")
@@ -40,17 +43,25 @@ class Client:
             return e.code, self.last_html
 
     def get(self, path):
-        req = urllib.request.Request(BASE + path, method="GET")
-        return self._open(req)
+        return self._open(urllib.request.Request(BASE + path, method="GET"))
 
     def post(self, path, data):
-        body = urllib.parse.urlencode(data).encode()
+        pairs = []
+        for k, v in data.items():
+            if isinstance(v, (list, tuple)):
+                pairs.extend((k, item) for item in v)
+            else:
+                pairs.append((k, v))
+        body = urllib.parse.urlencode(pairs).encode()
         req = urllib.request.Request(BASE + path, data=body, method="POST")
         req.add_header("Content-Type", "application/x-www-form-urlencoded")
         return self._open(req)
 
     def csrf(self):
         m = re.search(r'name="_csrf" value="([^"]+)"', self.last_html)
+        if not m:
+            self.get("/")
+            m = re.search(r'name="_csrf" value="([^"]+)"', self.last_html)
         return m.group(1) if m else ""
 
     def login(self, username, password):
@@ -58,45 +69,135 @@ class Client:
         return self.post("/login", {"username": username, "password": password, "_csrf": self.csrf()})
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """保留给需要观察重定向行为的用例。"""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-    def http_error_302(self, req, fp, code, msg, headers):
-        return fp
-
-
-def section(title):
-    print("\n== %s ==" % title)
-
-
 def main():
     section("M1 登录与会话")
     c = Client()
     status, html = c.get("/")
-    check("未登录访问首页被重定向到登录页", "登录" in html or "请使用" in html, "status=%s" % status)
+    check("未登录访问首页被重定向到登录页", "请使用" in html, "status=%s" % status)
 
     status, html = c.post("/login", {"username": "zhangwei", "password": "wrong", "_csrf": c.csrf()})
     check("错误口令被拒绝", "不正确" in html, html[:200])
 
     c2 = Client()
-    status, html = c2.login("zhangwei", "Edoc@2024")
+    c2.login("zhangwei", "Edoc@2024")
+    status, html = c2.get("/")
     check("正确口令登录成功并进入工作台", "工作台" in html and "张伟" in html, html[:200])
 
+    c2.post("/logout", {"_csrf": c2.csrf()})
     status, html = c2.get("/")
-    check("登录后可访问工作台", "我起草的公文" in html, html[:200])
-
-    status, html = c2.get("/logout")
-    status, html = c2.get("/")
-    check("退出后回到登录页", "请使用" in html or "登录" in html, html[:200])
+    check("退出后回到登录页", "请使用" in html, html[:200])
 
     section("M1 CSRF 防护")
     c3 = Client()
     c3.login("zhangwei", "Edoc@2024")
     status, html = c3.post("/login", {"username": "zhangwei", "password": "Edoc@2024", "_csrf": "bad"})
-    check("CSRF 令牌错误时拒绝提交", "CSRF" in html or "过期" in html, html[:200])
+    check("CSRF 令牌错误时拒绝提交", status == 400 and "CSRF" in html, html[:200])
+
+    # ---------------- M2 ----------------
+    section("M2 三员分立与访问控制")
+    admin = Client()
+    admin.login("wangqiang", "Edoc@2024")
+    status, html = admin.get("/org/")
+    check("系统管理员可访问组织管理", "组织单位管理" in html, "status=%s" % status)
+    status, html = admin.get("/sys/user/")
+    check("系统管理员可访问用户管理", "用户管理" in html, "status=%s" % status)
+    status, html = admin.get("/sys/role/")
+    check("系统管理员不能访问权限设置", status == 403, "status=%s" % status)
+
+    secadmin = Client()
+    secadmin.login("liuyang", "Edoc@2024")
+    status, html = secadmin.get("/sys/role/")
+    check("安全保密管理员可访问权限设置", "权限设置" in html, "status=%s" % status)
+    status, html = secadmin.get("/sys/user/")
+    check("安全保密管理员不能访问用户管理", status == 403, "status=%s" % status)
+    status, html = secadmin.get("/org/")
+    check("安全保密管理员不能访问组织管理", status == 403, "status=%s" % status)
+
+    secaudit = Client()
+    secaudit.login("chenjing", "Edoc@2024")
+    status, html = secaudit.get("/sys/role/")
+    check("安全审计员不能访问权限设置", status == 403, "status=%s" % status)
+    status, html = secaudit.get("/sys/user/")
+    check("安全审计员不能访问用户管理", status == 403, "status=%s" % status)
+
+    operator = Client()
+    operator.login("zhangwei", "Edoc@2024")
+    for path, name in (("/org/", "组织管理"), ("/sys/user/", "用户管理"), ("/sys/role/", "权限设置"), ("/key/", "密钥管理")):
+        status, _html = operator.get(path)
+        check("操作员不能访问%s" % name, status == 403, "status=%s" % status)
+
+    section("M2 三员不得兼任")
+    admin.get("/sys/user/create")
+    roles_text = admin.last_html
+    role_ids = dict(
+        (m.group(2).strip(), int(m.group(1)))
+        for m in re.finditer(r'name="role_ids" value="(\d+)"[^>]*>\s*([^<\n]+)', roles_text)
+    )
+    check("创建用户页能读取角色列表", len(role_ids) >= 5, str(role_ids))
+    if len(role_ids) >= 5:
+        admin.post("/sys/user/create", {
+            "username": "test_combo", "real_name": "测试兼任", "org_id": "2",
+            "password": "Test@2024",
+            "role_ids": [role_ids.get("系统管理员"), role_ids.get("安全审计员")],
+            "_csrf": admin.csrf(),
+        })
+        check("同账号兼任系统管理员与安全审计员被拒绝",
+              "三员分立" in admin.last_html, admin.last_html[:300])
+
+    section("M2 组织与用户维护")
+    admin.get("/org/create")
+    status, html = admin.post("/org/create", {
+        "code": "009", "name": "市审计局", "parent_id": "1", "sort": "9", "_csrf": admin.csrf(),
+    })
+    check("新增组织单位成功", "市审计局" in html, html[:200])
+    check("组织代码重复时被拒绝",
+          admin.post("/org/create", {"code": "009", "name": "重复单位", "parent_id": "1",
+                                     "sort": "9", "_csrf": admin.csrf()})[1].find("已存在") > 0)
+
+    admin.get("/sys/user/create")
+    status, html = admin.post("/sys/user/create", {
+        "username": "test_op2", "real_name": "测试科员", "org_id": "2",
+        "password": "Test@2024", "role_ids": [role_ids.get("操作员（科员）")],
+        "_csrf": admin.csrf(),
+    })
+    check("新增用户成功", "test_op2" in html, html[:200])
+
+    admin.get("/sys/user/create")
+    status, html = admin.post("/sys/user/create", {
+        "username": "test_weak", "real_name": "弱口令", "org_id": "2",
+        "password": "12345678", "role_ids": [role_ids.get("操作员（科员）")],
+        "_csrf": admin.csrf(),
+    })
+    check("纯数字弱口令被拒绝", "字母和数字" in html, html[:200])
+
+    section("M2 权限篡改防护")
+    secadmin.get("/sys/role/")
+    m = re.search(r'/sys/role/(\d+)/perms">配置权限', secadmin.last_html)
+    check("权限设置页可解析角色链接", bool(m))
+    if m:
+        # 找到系统管理员角色（第 3 个内置角色）的权限页，尝试勾选 key:manage
+        admin_role_id = None
+        for rid in re.findall(r'/sys/role/(\d+)/perms', secadmin.last_html):
+            secadmin.get("/sys/role/%s/perms" % rid)
+            if "系统管理员" in secadmin.last_html:
+                admin_role_id = rid
+                break
+        check("定位系统管理员角色", admin_role_id is not None, secadmin.last_html[:200])
+        if admin_role_id:
+            secadmin.get("/sys/role/%s/perms" % admin_role_id)
+            perm_ids = dict(
+                (m.group(2).strip(), int(m.group(1)))
+                for m in re.finditer(r'name="perm_ids" value="(\d+)"[^>]*>\s*([^<]+?)\s*<span', secadmin.last_html)
+            )
+            base_ids = [int(x) for x in re.findall(r'name="perm_ids" value="(\d+)" checked', secadmin.last_html)]
+            key_perm_id = perm_ids.get("密钥管理")
+            if key_perm_id:
+                secadmin.post("/sys/role/%s/perms" % admin_role_id, {
+                    "perm_ids": base_ids + [key_perm_id], "_csrf": secadmin.csrf(),
+                })
+                check("把密钥管理权限授予系统管理员被拒绝",
+                      "三员分立" in secadmin.last_html or "专属" in secadmin.last_html,
+                      secadmin.last_html[:300])
 
     print("\n通过 %d 项，失败 %d 项" % (len(PASS), len(FAIL)))
     if FAIL:

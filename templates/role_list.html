@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}权限设置{% endblock %}
+{% block content %}
+<h1>权限设置</h1>
+<div class="card">
+  <table>
+    <thead>
+      <tr><th style="width:150px">角色代码</th><th style="width:180px">角色名称</th><th>说明</th>
+          <th style="width:90px">权限数</th><th style="width:80px">用户数</th><th style="width:100px">操作</th></tr>
+    </thead>
+    <tbody>
+    {% for r in roles %}
+      <tr>
+        <td class="mono">{{ r.code }}</td>
+        <td>{{ r.name }}{% if r.builtin %} <span class="tag blue">内置</span>{% endif %}</td>
+        <td class="muted">{{ r.remark or '' }}</td>
+        <td>{{ r.perm_count }}</td>
+        <td>{{ r.user_count }}</td>
+        <td><a class="btn small" href="{{ url_for('role.edit_perms', rid=r.id) }}">配置权限</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="card">
+  <h2>访问控制模型说明</h2>
+  <ul class="muted small" style="margin:0;padding-left:18px;line-height:2">
+    <li>用户 → 角色 → 权限点（RBAC），路由层用 <span class="mono">@perm_required</span> 校验。</li>
+    <li>三员分立：系统管理员（sys:org、sys:user）、安全保密管理员（sys:role、key:manage）、
+        安全审计员（audit:view）三者专属权限不得互相授予，同一账号也不得兼任。</li>
+    <li>数据级权限：用户只能查看本单位公文；审计日志仅审计员与本人可查。</li>
+  </ul>
+</div>
+{% endblock %}

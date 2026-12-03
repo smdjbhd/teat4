@@ -175,3 +175,22 @@ def check_separation(uid, new_role_codes):
         raise AuthError(
             "违反三员分立要求：系统管理员、安全保密管理员、安全审计员三者不得兼任"
         )
+
+
+# ---------------- 路由装饰器 ----------------
+def perm_required(code):
+    """要求当前用户具备某个权限点，否则 403。"""
+    from functools import wraps
+
+    from flask import abort
+
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not has_perm(code):
+                abort(403)
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return decorator

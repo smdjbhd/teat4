@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}用户管理{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>用户管理</h1>
+  <a class="btn primary" href="{{ url_for('user.create_user') }}">新增用户</a>
+</div>
+
+<form class="card" method="get" style="display:flex;gap:10px;align-items:flex-end">
+  <label style="flex:1;margin:0">关键字
+    <input name="q" value="{{ keyword }}" placeholder="用户名或姓名">
+  </label>
+  <label style="flex:1;margin:0">组织单位
+    <select name="org">
+      <option value="">全部</option>
+      {% for oid, label in orgs %}
+        <option value="{{ oid }}" {% if org_id == oid|string %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">查询</button>
+</form>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th style="width:40px">ID</th><th style="width:120px">用户名</th><th style="width:90px">姓名</th>
+        <th style="width:150px">组织单位</th><th>角色</th>
+        <th style="width:70px">状态</th><th style="width:150px">最近登录</th>
+        <th style="width:210px">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td class="muted">{{ u.id }}</td>
+        <td class="mono">{{ u.username }}</td>
+        <td>{{ u.real_name }}</td>
+        <td>{{ u.org_name or '' }}</td>
+        <td>{{ u.role_names or '（未分配）' }}</td>
+        <td>{% if u.status == 1 %}<span class="tag green">启用</span>{% else %}<span class="tag gray">停用</span>{% endif %}</td>
+        <td class="muted small">{{ u.last_login_at or '' }}</td>
+        <td>
+          <a class="btn small" href="{{ url_for('user.edit_user', uid=u.id) }}">编辑</a>
+          <a class="btn small" href="{{ url_for('user.reset_password', uid=u.id) }}">重置口令</a>
+          <form method="post" action="{{ url_for('user.toggle_status', uid=u.id) }}" style="display:inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn small" type="submit">{{ '停用' if u.status == 1 else '启用' }}</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">没有符合条件的用户</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">口令以 SM3 加盐迭代 10000 次保存，管理员也无法查看原口令，只能重置。</p>
+{% endblock %}

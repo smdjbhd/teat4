@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑' if org else '新增' }}组织单位{% endblock %}
+{% block content %}
+<h1>{{ '编辑' if org else '新增' }}组织单位</h1>
+<div class="card" style="max-width:640px">
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-row">
+      <label>组织代码
+        <input name="code" value="{{ form.code if form else '' }}" required>
+      </label>
+      <label>名称
+        <input name="name" value="{{ form.name if form else '' }}" required>
+      </label>
+    </div>
+    <label>上级组织
+      <select name="parent_id">
+        <option value="">（无，作为顶级单位）</option>
+        {% for oid, label, depth in options %}
+          <option value="{{ oid }}" {% if (org and org.parent_id == oid) or (form and form.get('parent_id') == oid|string) %}selected{% endif %}>{{ '　' * depth }}{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>排序
+      <input name="sort" type="number" value="{{ form.sort if form else 0 }}">
+    </label>
+    <div class="actions">
+      <button class="btn primary" type="submit">保存</button>
+      <a class="btn" href="{{ url_for('org.list_org') }}">返回</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}重置口令{% endblock %}
+{% block content %}
+<h1>重置口令：{{ user.username }}（{{ user.real_name }}）</h1>
+<div class="card" style="max-width:520px">
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>新口令
+      <input name="password" type="password" required placeholder="至少 8 位，含字母和数字">
+    </label>
+    <p class="muted small">口令以 SM3 加盐迭代 10000 次保存；重置后该用户原有会话立即失效。</p>
+    <div class="actions">
+      <button class="btn primary" type="submit">确认重置</button>
+      <a class="btn" href="{{ url_for('user.list_user') }}">返回</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

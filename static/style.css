@@ -36,6 +36,12 @@ h2 { font-size: 16px; margin: 0 0 12px; }
 .nav a:hover { background: rgba(255,255,255,.12); text-decoration: none; color: #fff; }
 .userbox { display: flex; gap: 12px; align-items: center; font-size: 13px; }
 .userbox .logout { color: #ffd7a8; }
+form.inline { display: inline; margin: 0; padding: 0; }
+button.logout {
+  background: none; border: 0; font: inherit; cursor: pointer;
+  padding: 0; color: #ffd7a8;
+}
+button.logout:hover { color: #fff; text-decoration: underline; }
 
 .banner { padding: 10px 20px; font-size: 13px; }
 .banner.warn { background: #fff4db; color: #7a5200; border-bottom: 1px solid #f0d9a8; }

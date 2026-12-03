@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑' if user else '新增' }}用户{% endblock %}
+{% block content %}
+<h1>{{ '编辑用户：' + user.username if user else '新增用户' }}</h1>
+<div class="card" style="max-width:720px">
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-row">
+      <label>用户名
+        <input name="username" value="{{ form.username }}" {% if user %}readonly{% endif %} required>
+      </label>
+      <label>姓名
+        <input name="real_name" value="{{ form.real_name }}" required>
+      </label>
+    </div>
+    <label>组织单位
+      <select name="org_id" required>
+        <option value="">请选择</option>
+        {% for o in orgs %}
+          <option value="{{ o[0] }}" {% if form.org_id|string == o[0]|string %}selected{% endif %}>{{ o[1] }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if not user %}
+    <label>初始口令
+      <input name="password" type="password" required placeholder="至少 8 位，含字母和数字">
+    </label>
+    {% endif %}
+    <label>角色（三员角色不得兼任）</label>
+    <div class="card" style="box-shadow:none;background:#fbfcfe">
+      {% for r in roles %}
+        <label style="display:inline-block;width:32%;margin:2px 0">
+          <input type="checkbox" name="role_ids" value="{{ r.id }}" {% if r.id in checked %}checked{% endif %}>
+          {{ r.name }}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="actions">
+      <button class="btn primary" type="submit">保存</button>
+      <a class="btn" href="{{ url_for('user.list_user') }}">返回</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

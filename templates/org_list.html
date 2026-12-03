@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}组织单位管理{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>组织单位管理</h1>
+  <a class="btn primary" href="{{ url_for('org.create_org') }}">新增组织单位</a>
+</div>
+<div class="card">
+  <table>
+    <thead>
+      <tr><th style="width:110px">组织代码</th><th>名称</th><th style="width:70px">排序</th><th style="width:80px">状态</th><th style="width:160px">操作</th></tr>
+    </thead>
+    <tbody>
+    {% for row, depth in tree %}
+      <tr>
+        <td class="mono">{{ row.code }}</td>
+        <td>{{ '　' * depth }}{% if depth %}<span class="muted">└ </span>{% endif %}{{ row.name }}</td>
+        <td>{{ row.sort }}</td>
+        <td>{% if row.status == 1 %}<span class="tag green">启用</span>{% else %}<span class="tag gray">停用</span>{% endif %}</td>
+        <td>
+          <a class="btn small" href="{{ url_for('org.edit_org', oid=row.id) }}">编辑</a>
+          <form method="post" action="{{ url_for('org.toggle_status', oid=row.id) }}" style="display:inline">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn small" type="submit">{{ '停用' if row.status == 1 else '启用' }}</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">暂无组织单位</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">组织单位是公文流转与数据权限的基础：用户只能查看本单位的公文。</p>
+{% endblock %}
