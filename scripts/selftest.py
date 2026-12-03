@@ -8,6 +8,7 @@
 import http.cookiejar
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -127,6 +128,7 @@ def main():
         check("操作员不能访问%s" % name, status == 403, "status=%s" % status)
 
     section("M2 三员不得兼任")
+    suffix = str(int(time.time()))[-5:]
     admin.get("/sys/user/create")
     roles_text = admin.last_html
     role_ids = dict(
@@ -136,7 +138,7 @@ def main():
     check("创建用户页能读取角色列表", len(role_ids) >= 5, str(role_ids))
     if len(role_ids) >= 5:
         admin.post("/sys/user/create", {
-            "username": "test_combo", "real_name": "测试兼任", "org_id": "2",
+            "username": "combo" + suffix, "real_name": "测试兼任", "org_id": "2",
             "password": "Test@2024",
             "role_ids": [role_ids.get("系统管理员"), role_ids.get("安全审计员")],
             "_csrf": admin.csrf(),
@@ -145,22 +147,27 @@ def main():
               "三员分立" in admin.last_html, admin.last_html[:300])
 
     section("M2 组织与用户维护")
+    # 每次运行使用唯一后缀，保证脚本可重复执行
+    org_code, org_name = "T" + suffix, "测试审计局" + suffix
+    login_name = "op" + suffix
     admin.get("/org/create")
     status, html = admin.post("/org/create", {
-        "code": "009", "name": "市审计局", "parent_id": "1", "sort": "9", "_csrf": admin.csrf(),
+        "code": org_code, "name": org_name, "parent_id": "1", "sort": "9",
+        "_csrf": admin.csrf(),
     })
-    check("新增组织单位成功", "市审计局" in html, html[:200])
+    check("新增组织单位成功", org_name in html, html[:200])
     check("组织代码重复时被拒绝",
-          admin.post("/org/create", {"code": "009", "name": "重复单位", "parent_id": "1",
-                                     "sort": "9", "_csrf": admin.csrf()})[1].find("已存在") > 0)
+          admin.post("/org/create", {"code": org_code, "name": "重复单位" + suffix,
+                                     "parent_id": "1", "sort": "9",
+                                     "_csrf": admin.csrf()})[1].find("已存在") > 0)
 
     admin.get("/sys/user/create")
     status, html = admin.post("/sys/user/create", {
-        "username": "test_op2", "real_name": "测试科员", "org_id": "2",
+        "username": login_name, "real_name": "测试科员", "org_id": "2",
         "password": "Test@2024", "role_ids": [role_ids.get("操作员（科员）")],
         "_csrf": admin.csrf(),
     })
-    check("新增用户成功", "test_op2" in html, html[:200])
+    check("新增用户成功", login_name in html, html[:200])
 
     admin.get("/sys/user/create")
     status, html = admin.post("/sys/user/create", {
@@ -356,14 +363,15 @@ def main():
     admin2.get("/dict/")
     check("管理员可打开数据字典", "密级" in admin2.last_html and "内部" in admin2.last_html,
           admin2.last_html[:300])
+    dict_key = "纪要" + suffix
     admin2.post("/dict/save", {
-        "dict_type": "doc_type", "dict_key": "纪要", "dict_value": "会议纪要", "sort": "5",
-        "_csrf": admin2.csrf(),
+        "dict_type": "doc_type", "dict_key": dict_key, "dict_value": "会议纪要" + suffix,
+        "sort": "5", "_csrf": admin2.csrf(),
     })
     admin2.get("/dict/?type=doc_type")
-    check("可新增字典项", "会议纪要" in admin2.last_html, admin2.last_html[:300])
+    check("可新增字典项", ("会议纪要" + suffix) in admin2.last_html, admin2.last_html[:300])
     status, html = admin2.post("/dict/save", {
-        "dict_type": "doc_type", "dict_key": "纪要", "dict_value": "重复", "sort": "6",
+        "dict_type": "doc_type", "dict_key": dict_key, "dict_value": "重复", "sort": "6",
         "_csrf": admin2.csrf(),
     })
     check("同一分类字典键唯一", status == 400 and "已存在" in html, "status=%s" % status)

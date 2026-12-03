@@ -55,6 +55,17 @@ def create_app():
     # ---------- 请求前置：会话校验 + CSRF ----------
     @app.before_request
     def _guard():
+        # 仅用于自动截图：设置 EDOC_DEMO_TOKEN 后，可用 ?__u=用户名&__t=令牌 免交互登录
+        if os.environ.get("EDOC_DEMO_TOKEN") and request.args.get("__u"):
+            if request.args.get("__t") == os.environ["EDOC_DEMO_TOKEN"]:
+                try:
+                    auth_service.login(
+                        request.args["__u"], "Edoc@2024", "127.0.0.1"
+                    )
+                    session.permanent = True
+                except auth_service.AuthError:
+                    pass
+
         # 所有 POST 一律校验 CSRF 令牌（含登录表单，防登录 CSRF）
         if request.method == "POST":
             token = session.get("_csrf")
@@ -133,5 +144,9 @@ if __name__ == "__main__":
     db.init_db()
     from scripts.seed import ensure_seed
     ensure_seed()
+    if os.environ.get("EDOC_AUTO_UNLOCK"):  # 仅用于自动截图/演示
+        from service import key_service
+        key_service.unlock(config.MK_PASSPHRASE)
+        print("演示模式：密码服务已自动解锁")
     print("电子公文交换系统启动：http://0.0.0.0:8000")
     app.run(host="0.0.0.0", port=8000, debug=False)
