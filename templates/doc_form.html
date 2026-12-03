@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}起草公文{% endblock %}
+{% block content %}
+<h1>起草公文</h1>
+{% if not unlocked %}
+<div class="banner warn">密码服务未解锁，无法加密正文，请先让安全保密管理员在「密钥管理」中解锁。</div>
+{% endif %}
+<div class="card">
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="grid2">
+      <label>文号
+        <input name="doc_no" value="{{ suggested_no }}" required>
+      </label>
+      <label>密级
+        <select name="secret_level">
+          {% for level in SECRET_LEVELS %}<option value="{{ level }}">{{ level }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <label>紧急程度
+      <select name="urgency">
+        {% for level in URGENCY_LEVELS %}<option value="{{ level }}">{{ level }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>标题
+      <input name="title" required maxlength="120" placeholder="关于……的通知">
+    </label>
+    <label>正文
+      <textarea name="content" rows="12" required placeholder="公文正文……"></textarea>
+    </label>
+    <p class="muted small">
+      保存时正文用 SM4-CBC（当前启用版本的内容密钥 + 随机 IV）加密入库，
+      同时计算 SM3 摘要用于后续签名校验；数据库中不保存正文明文。
+    </p>
+    <div class="actions">
+      <button class="btn primary" type="submit" {% if not unlocked %}disabled{% endif %}>保存草稿</button>
+      <a class="btn" href="{{ url_for('doc.list_mine') }}">返回</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

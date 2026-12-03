@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}发文管理{% endblock %}
+{% block content %}
+<h1>发文管理</h1>
+
+<div class="tabs">
+  <a class="{% if scope=='mine' %}on{% endif %}" href="{{ url_for('doc.list_mine', scope='mine') }}">我的公文</a>
+  <a class="{% if scope=='org' %}on{% endif %}" href="{{ url_for('doc.list_mine', scope='org') }}">本单位公文</a>
+  {% if can_audit %}
+  <a class="{% if scope=='audit' %}on{% endif %}" href="{{ url_for('doc.list_mine', scope='audit') }}">待我审核</a>
+  {% endif %}
+  <a class="btn primary right" href="{{ url_for('doc.create') }}">起草公文</a>
+</div>
+
+{% if not unlocked %}
+<div class="banner warn">密码服务未解锁：可以查看列表，但正文无法解密显示。请安全保密管理员先解锁。</div>
+{% endif %}
+
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>文号</th><th>标题</th><th>密级</th><th>紧急</th><th>拟稿人</th>
+          <th>单位</th><th>状态</th><th>时间</th></tr>
+    </thead>
+    <tbody>
+    {% for d in docs %}
+      <tr>
+        <td class="mono small">{{ d.doc_no }}</td>
+        <td><a href="{{ url_for('doc.view', did=d.id) }}">{{ d.title }}</a></td>
+        <td>{{ d.secret_level }}</td>
+        <td>{{ d.urgency }}</td>
+        <td>{{ d.drafter_name }}</td>
+        <td>{{ d.org_name }}</td>
+        <td><span class="tag">{{ status_text.get(d.status, d.status) }}</span></td>
+        <td class="small">{{ (d.updated_at or d.created_at)|dt }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">暂无公文</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

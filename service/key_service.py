@@ -70,6 +70,11 @@ def _kdf(passphrase, salt, iterations):
     return h[:16]
 
 
+def _mk_check(mk, salt):
+    """主密钥校验值：口令错误时解出的必然是垃圾，用它排除填充误判。"""
+    return cs.sm3(salt + b"|edoc-mk-check|" + mk)[:8].hex()
+
+
 # ---------------- 主密钥 ----------------
 def init_master(passphrase, iterations=None):
     if master_exists():
@@ -84,6 +89,7 @@ def init_master(passphrase, iterations=None):
         "iv": iv.hex(),
         "iter": iterations,
         "cipher": cs.sm4_encrypt(kek, iv, mk).hex(),
+        "check": _mk_check(mk, salt),
         "algorithm": "SM4-CBC + SM3-KDF",
     })
     audit_service.log("key_init", "key", "mk", "success", "初始化主密钥")
@@ -105,9 +111,9 @@ def unlock(passphrase):
     except cs.CryptoError:
         audit_service.log("key_unlock", "key", "mk", "fail", "主密钥口令错误")
         raise KeyServiceError("主密钥口令错误")
-    if len(mk) != 32:
-        audit_service.log("key_unlock", "key", "mk", "fail", "主密钥密文损坏")
-        raise KeyServiceError("主密钥密文损坏")
+    if len(mk) != 32 or blob.get("check") != _mk_check(mk, salt):
+        audit_service.log("key_unlock", "key", "mk", "fail", "主密钥口令错误")
+        raise KeyServiceError("主密钥口令错误")
     _MK = mk
     ensure_kek()
     audit_service.log("key_unlock", "key", "mk", "success", "解锁密码服务")
@@ -125,6 +131,9 @@ def change_passphrase(old, new):
         bytes.fromhex(blob["iv"]),
         bytes.fromhex(blob["cipher"]),
     )
+    if len(mk) != 32 or blob.get("check") != _mk_check(mk, salt):
+        audit_service.log("key_passwd", "key", "mk", "fail", "原主密钥口令错误")
+        raise KeyServiceError("原主密钥口令错误，未做任何修改")
     new_salt = cs.rand_bytes(16)
     new_iv = cs.new_iv()
     _write_blob({
@@ -132,6 +141,7 @@ def change_passphrase(old, new):
         "iv": new_iv.hex(),
         "iter": blob["iter"],
         "cipher": cs.sm4_encrypt(_kdf(new, new_salt, blob["iter"]), new_iv, mk).hex(),
+        "check": _mk_check(mk, new_salt),
         "algorithm": "SM4-CBC + SM3-KDF",
     })
     _MK = mk
@@ -140,7 +150,15 @@ def change_passphrase(old, new):
 
 # ---------------- KEK ----------------
 def _unwrap(row):
-    return cs.sm4_decrypt(_MK, bytes.fromhex(row["iv_hex"]), bytes.fromhex(row["cipher_hex"]))
+    """解开 t_key 中保存的密钥明文。
+
+    KEK 由主密钥（MK）保护，其余密钥（内容密钥、用户 SM2 私钥）由 KEK 保护。
+    """
+    if row["usage"] == "kek" or row["wrap_key_id"] is None:
+        wrapping = _MK
+    else:
+        wrapping = ensure_kek()
+    return cs.sm4_decrypt(wrapping, bytes.fromhex(row["iv_hex"]), bytes.fromhex(row["cipher_hex"]))
 
 
 def ensure_kek():
@@ -270,6 +288,15 @@ def decrypt_content(row):
     if cs.sm3(plain).hex() != row["digest_hex"]:
         raise KeyServiceError("正文摘要校验失败，内容可能被篡改")
     return plain.decode("utf-8")
+
+
+def content_key_bytes(kid):
+    """取出某个内容密钥的明文（仅用于生成数字信封，不返回给前端）。"""
+    _require_unlocked()
+    row = db.query("SELECT * FROM t_key WHERE id=?", (kid,), one=True)
+    if not row or row["state"] == "destroyed":
+        raise KeyServiceError("内容密钥不存在或已销毁")
+    return _unwrap(row)
 
 
 # ---------------- 生命周期操作 ----------------

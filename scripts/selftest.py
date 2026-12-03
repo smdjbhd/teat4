@@ -241,6 +241,63 @@ def main():
     secadmin.post("/key/passphrase", {"old": "NewMk@2024", "new": "Edoc@Mk2024", "_csrf": secadmin.csrf()})
     check("口令可再改回（主密钥不变）", "已更换" in secadmin.last_html, secadmin.last_html[:300])
 
+    # ---------------- M4 ----------------
+    section("M4 起草与加密存储")
+    operator.get("/doc/create")
+    check("起草页可打开", "起草公文" in operator.last_html, operator.last_html[:200])
+    operator.post("/doc/create", {
+        "doc_no": "", "title": "关于加强公文交换系统安全管理的通知",
+        "secret_level": "内部", "urgency": "急件",
+        "content": "各区县、各部门：为进一步做好电子公文交换系统的安全管理工作，现将有关事项通知如下……",
+        "_csrf": operator.csrf(),
+    })
+    m = re.search(r"/doc/(\d+)", operator.last_html)
+    check("起草成功后跳转到公文详情", bool(m), operator.last_html[:300])
+    doc_id = int(m.group(1)) if m else 0
+    if doc_id:
+        operator.get("/doc/%d" % doc_id)
+        check("详情页能解密显示正文", "安全管理工作" in operator.last_html, "正文未解密")
+        check("详情页显示 SM3 摘要与内容密钥编号",
+              "正文摘要" in operator.last_html and "#" in operator.last_html)
+
+    zhaomin = Client()
+    zhaomin.login("zhaomin", "Edoc@2024")
+    if doc_id:
+        status, _html = zhaomin.get("/doc/%d" % doc_id)
+        check("其他单位科员不能查看该公文", status == 403, "status=%s" % status)
+
+    section("M4 提交与审核签名")
+    if doc_id:
+        operator.get("/doc/%d" % doc_id)
+        operator.post("/doc/%d/submit" % doc_id, {"_csrf": operator.csrf()})
+        check("拟稿人提交审核成功", "待审核" in operator.last_html, operator.last_html[:300])
+
+        lina = Client()
+        lina.login("lina", "Edoc@2024")
+        lina.get("/doc/%d" % doc_id)
+        lina.post("/doc/%d/audit" % doc_id, {
+            "passed": "1", "opinion": "同意发文，请按规定范围分发", "_csrf": lina.csrf(),
+        })
+        check("审核员通过并签名", "已审核" in lina.last_html, lina.last_html[:300])
+        check("审核记录验签通过", "签名有效" in lina.last_html, "验签失败")
+        check("页面显示 SM2 签名值与公钥",
+              "签名值" in lina.last_html and "签名公钥" in lina.last_html)
+
+        zhaomin.get("/doc/%d" % doc_id)
+        check("非审核员无法审核（无审核表单）", "通过并签名" not in zhaomin.last_html)
+
+    section("M4 加密发送与数字信封")
+    if doc_id:
+        operator.get("/doc/%d" % doc_id)
+        recv = re.findall(r'<option value="(\d+)">', operator.last_html)
+        check("发送页列出跨单位接收人", len(recv) > 0, "无候选接收人")
+        if recv:
+            operator.post("/doc/%d/send" % doc_id, {
+                "receiver_ids": recv[:2], "_csrf": operator.csrf(),
+            })
+            check("发送成功并显示数字信封提示", "数字信封" in operator.last_html, operator.last_html[:300])
+            check("公文状态变为已发送", "已发送" in operator.last_html)
+
     print("\n通过 %d 项，失败 %d 项" % (len(PASS), len(FAIL)))
     if FAIL:
         print("失败项：" + "；".join(FAIL))

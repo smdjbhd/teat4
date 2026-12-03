@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block content %}
+<h1>{{ doc.title }}</h1>
+
+<div class="card">
+  <table class="kv">
+    <tr><th>文号</th><td class="mono">{{ doc.doc_no }}</td>
+        <th>状态</th><td><span class="tag">{{ status_text.get(doc.status, doc.status) }}</span></td></tr>
+    <tr><th>密级</th><td>{{ doc.secret_level }}</td>
+        <th>紧急程度</th><td>{{ doc.urgency }}</td></tr>
+    <tr><th>拟稿人</th><td>{{ doc.drafter_id }}</td>
+        <th>内容密钥</th><td class="mono small">#{{ doc.key_id }}</td></tr>
+    <tr><th>正文摘要(SM3)</th><td colspan="3" class="mono small">{{ doc.digest_hex }}</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>正文</h2>
+  {% if err %}
+    <p class="flash error">{{ err }}</p>
+    <p class="muted small">库中保存的是 SM4-CBC 密文（{{ doc.content_cipher|length }} 个十六进制字符）。</p>
+  {% else %}
+    <pre class="doc-body">{{ content }}</pre>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>操作</h2>
+  {% if is_owner and doc.status in ('draft', 'rejected') %}
+  <form method="post" action="{{ url_for('doc.submit', did=doc.id) }}" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn primary" type="submit">提交审核</button>
+  </form>
+  {% endif %}
+
+  {% if can_audit and doc.status == 'pending' and doc.org_id == current_user.org_id %}
+  <form method="post" action="{{ url_for('doc.audit', did=doc.id) }}" class="audit-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>审核意见
+      <input name="opinion" maxlength="200" placeholder="同意发文 / 请补充……">
+    </label>
+    <div class="actions">
+      <button class="btn primary" name="passed" value="1" type="submit">通过并签名</button>
+      <button class="btn danger" name="passed" value="0" type="submit">退回</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if is_owner and doc.status == 'audited' %}
+  <form method="post" action="{{ url_for('doc.send', did=doc.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>选择接收人（跨单位）
+      <select name="receiver_ids" multiple size="8">
+        {% for c in candidates %}
+          <option value="{{ c.id }}">{{ c.org_name }} · {{ c.real_name }}（{{ c.username }}）</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="actions">
+      <button class="btn primary" type="submit">加密发送</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if doc.status == 'sent' %}
+    <p class="muted">已发送，接收人可在「收文管理」中签收。</p>
+  {% endif %}
+</div>
+
+{% if review %}
+<div class="card">
+  <h2>审核记录</h2>
+  <table class="kv">
+    <tr><th>审核人</th><td>{{ review.reviewer_name }}</td>
+        <th>结论</th><td>{% if review.passed %}<span class="tag green">通过</span>{% else %}<span class="tag red">退回</span>{% endif %}</td></tr>
+    <tr><th>意见</th><td colspan="3">{{ review.opinion or '（无）' }}</td></tr>
+    <tr><th>签名摘要</th><td colspan="3" class="mono small">{{ review.dgst_hex }}</td></tr>
+    <tr><th>签名值</th><td colspan="3" class="mono small">{{ review.sig_hex }}</td></tr>
+    <tr><th>签名公钥</th><td colspan="3" class="mono small">{{ review.pub_hex }}</td></tr>
+    <tr><th>验签结果</th><td colspan="3">
+      {% if review_ok %}<span class="tag green">签名有效（未被篡改）</span>
+      {% else %}<span class="tag red">签名无效</span>{% endif %}</td></tr>
+  </table>
+</div>
+{% endif %}
+
+{% if doc.send_sig_hex %}
+<div class="card">
+  <h2>发送签名</h2>
+  <p>发送人签名：{% if send_ok %}<span class="tag green">有效</span>{% else %}<span class="tag red">无效</span>{% endif %}</p>
+  <p class="mono small">{{ doc.send_sig_hex }}</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>流转记录</h2>
+  <table>
+    <thead><tr><th style="width:160px">时间</th><th style="width:120px">操作人</th><th style="width:100px">动作</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for f in flows %}
+      <tr><td class="small">{{ f.created_at|dt }}</td><td>{{ f.actor_name }}</td>
+          <td>{{ f.action }}</td><td class="muted small">{{ f.detail or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="actions">
+  <a class="btn" href="{{ url_for('doc.list_mine') }}">返回列表</a>
+</div>
+{% endblock %}

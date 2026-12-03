@@ -89,6 +89,10 @@ CREATE TABLE IF NOT EXISTS t_doc (
     key_id         INTEGER NOT NULL REFERENCES t_key(id),
     digest_hex     TEXT    NOT NULL,        -- 正文摘要（SM3），供签名与校验
     status         TEXT    NOT NULL DEFAULT 'draft',
+    send_dgst_hex  TEXT,                    -- 发送时被签名的摘要
+    send_sig_hex   TEXT,                    -- 发送人 SM2 签名
+    send_pub_hex   TEXT,                    -- 发送人公钥快照
+    sent_at        TEXT,
     created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
     updated_at     TEXT
 );
